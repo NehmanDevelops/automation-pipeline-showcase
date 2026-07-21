@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>One checkbox, one booked trip — automation project</title>
+<meta name="description" content="An automated group-travel booking pipeline built during a Smartsheet automation internship." />
+<meta property="og:title" content="One checkbox, one booked trip" />
+<meta property="og:description" content="An automated group-travel booking pipeline: Smartsheet to a GDS booking platform, built during an internship." />
+<meta property="og:type" content="website" />
+<style>
+  :root{
+    --paper:#f5f7f8; --surface:#ffffff; --panel:#eef2f3;
+    --ink:#13181d; --muted:#5a6672; --line:#e0e5e9;
+    --accent:#0c8577; --accent-soft:#d7ece8;
+    --signal:#c07b16; --ok:#2f8f4e; --alert:#c0483a;
+    --mono:ui-monospace,"Cascadia Code","SF Mono",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --maxw:820px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --paper:#0e1317; --surface:#161d23; --panel:#1b232a;
+      --ink:#e9edf0; --muted:#95a2ad; --line:#28313a;
+      --accent:#28b7a4; --accent-soft:#123a37;
+      --signal:#e0a53d; --ok:#4bbf72; --alert:#e0685a;
+    }
+  }
+  :root[data-theme="light"]{
+    --paper:#f5f7f8; --surface:#ffffff; --panel:#eef2f3;
+    --ink:#13181d; --muted:#5a6672; --line:#e0e5e9;
+    --accent:#0c8577; --accent-soft:#d7ece8;
+    --signal:#c07b16; --ok:#2f8f4e; --alert:#c0483a;
+  }
+  :root[data-theme="dark"]{
+    --paper:#0e1317; --surface:#161d23; --panel:#1b232a;
+    --ink:#e9edf0; --muted:#95a2ad; --line:#28313a;
+    --accent:#28b7a4; --accent-soft:#123a37;
+    --signal:#e0a53d; --ok:#4bbf72; --alert:#e0685a;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.65;
+    -webkit-font-smoothing:antialiased;font-size:16px;}
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 22px;}
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin:0 0 14px;}
+  h1{font-size:clamp(31px,5.4vw,52px);line-height:1.04;letter-spacing:-.022em;font-weight:800;margin:0 0 18px;text-wrap:balance;}
+  h1 .g{color:var(--accent);}
+  h2{font-size:22px;font-weight:750;letter-spacing:-.01em;margin:0 0 14px;text-wrap:balance;}
+  h3{font-size:15px;font-weight:700;margin:0 0 6px;}
+  p{margin:0 0 15px;}
+  .lead{font-size:18.5px;color:var(--muted);max-width:60ch;}
+  section{padding:44px 0;border-top:1px solid var(--line);}
+  section:first-of-type{border-top:none;}
+  .hero{padding:64px 0 40px;}
+  .tldr{font-family:var(--mono);font-size:13.5px;background:var(--panel);border:1px solid var(--line);
+    border-left:3px solid var(--accent);border-radius:8px;padding:14px 16px;color:var(--ink);margin-top:26px;
+    overflow-x:auto;white-space:nowrap;}
+  .tldr b{color:var(--accent);}
+  /* flow diagram */
+  .flow{display:flex;flex-direction:column;align-items:center;gap:0;background:var(--panel);
+    border:1px solid var(--line);border-radius:12px;padding:26px 16px;}
+  .node{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);
+    border-radius:10px;padding:12px 16px;width:100%;max-width:380px;text-align:center;}
+  .node b{font-size:14.5px;font-weight:650;}
+  .node small{display:block;color:var(--muted);font-family:var(--mono);font-size:11px;margin-top:3px;letter-spacing:.02em;}
+  .conn{display:flex;flex-direction:column;align-items:center;color:var(--accent);height:26px;justify-content:center;font-size:15px;}
+  .conn .lbl{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--signal);}
+  .caption{font-family:var(--mono);font-size:11.5px;color:var(--muted);letter-spacing:.04em;margin-top:12px;text-align:center;}
+  /* steps */
+  ol.steps{list-style:none;counter-reset:s;margin:0;padding:0;display:flex;flex-direction:column;gap:16px;}
+  ol.steps li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;gap:14px;align-items:start;}
+  ol.steps li::before{content:counter(s,decimal-leading-zero);font-family:var(--mono);font-size:12px;font-weight:700;
+    color:var(--accent);background:var(--accent-soft);border-radius:7px;width:34px;height:34px;display:flex;
+    align-items:center;justify-content:center;}
+  ol.steps b{font-weight:700;}
+  ol.steps span{color:var(--muted);}
+  /* problem cards */
+  .cards{display:grid;grid-template-columns:1fr;gap:14px;}
+  @media(min-width:640px){.cards{grid-template-columns:1fr 1fr;}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:18px 18px 20px;}
+  .card .tag{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:9px;}
+  .card.fix .tag{color:var(--alert);} .card.dig .tag{color:var(--signal);} .card.win .tag{color:var(--ok);}
+  .card p{font-size:14.5px;color:var(--muted);margin:0;}
+  .card p b{color:var(--ink);font-weight:650;}
+  /* code */
+  pre.code{background:#0f1519;color:#d6dde3;border-radius:11px;padding:18px;overflow-x:auto;font-family:var(--mono);
+    font-size:12.5px;line-height:1.7;border:1px solid #1e2731;margin:0;}
+  pre.code .c{color:#7f8b96;} pre.code .k{color:#28b7a4;} pre.code .s{color:#e0a53d;}
+  .snipnote{font-size:13px;color:var(--muted);margin-top:10px;}
+  /* stack */
+  .chips{display:flex;flex-wrap:wrap;gap:9px;}
+  .chip{font-family:var(--mono);font-size:12.5px;background:var(--panel);border:1px solid var(--line);
+    border-radius:99px;padding:6px 13px;color:var(--ink);}
+  footer{border-top:1px solid var(--line);padding:30px 0 60px;color:var(--muted);font-size:13.5px;}
+  footer b{color:var(--ink);}
+  .note{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-top:14px;padding-top:14px;border-top:1px dashed var(--line);}
+  a{color:var(--accent);}
+  a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <p class="eyebrow">Internship build · Smartsheet × GDS automation</p>
+    <h1>An agent checks <span class="g">one box.</span> The trip books itself.</h1>
+    <p class="lead">I turned a manual, error-prone group travel booking process into an automated pipeline that connects a spreadsheet to our booking platform and tracks every trip from request to ticket.</p>
+    <div class="tldr">check "Ready to Book" ▸ trip created ▸ sent to the GDS ▸ status + PNR written back, no copy-paste</div>
+  </header>
+
+  <section>
+    <h2>The problem nobody handed me</h2>
+    <p>I joined a corporate travel company as a Smartsheet automation intern. The job was tidying spreadsheets. But I kept noticing our group travel process was held together by hand: agents copied traveler details between systems, some client groups silently never made it from the intake form into the master sheet, and bookings would fail with no explanation of why. Things fell through the cracks, and nobody had time to chase them. It bugged me enough that I started pulling it apart to see if I could automate the whole path.</p>
+  </section>
+
+  <section>
+    <h2>What I built</h2>
+    <p>A pipeline that links our Smartsheet to the booking platform through a small serverless service I wrote. An agent checks a box on a traveler's row, and everything after that runs on its own.</p>
+    <div class="flow">
+      <div class="node"><b>Smartsheet row</b><small>agent checks "Ready to Book"</small></div>
+      <div class="conn">↓</div>
+      <div class="node"><b>Serverless service</b><small>Vercel function</small></div>
+      <div class="conn">↓</div>
+      <div class="node"><b>Authenticate to the booking platform</b><small>OAuth</small></div>
+      <div class="conn">↓</div>
+      <div class="node"><b>Build the request</b><small>traveler + trip + profile</small></div>
+      <div class="conn">↓</div>
+      <div class="node"><b>Trip created in the GDS</b><small>agent reviews, then books</small></div>
+      <div class="conn"><span class="lbl">webhook</span>↓</div>
+      <div class="node"><b>Status + PNR written back</b><small>onto the same Smartsheet row ↺</small></div>
+    </div>
+    <p class="caption">one checkbox in, a live booking status back, with nothing typed twice</p>
+  </section>
+
+  <section>
+    <h2>How it runs</h2>
+    <ol class="steps">
+      <li><div><b>Onboard a client once.</b> <span>Ticking a box provisions the client in the booking platform automatically and writes the identifiers back to their row.</span></div></li>
+      <li><div><b>An agent checks "Ready to Book."</b> <span>A webhook fires the moment the cell changes, so there is no waiting on a timed poll.</span></div></li>
+      <li><div><b>The service builds and sends the request.</b> <span>It reads the traveler's details off the row, authenticates, and creates the trip.</span></div></li>
+      <li><div><b>The trip lands in the agent's queue.</b> <span>The agent reviews it and pushes it through to a real booking.</span></div></li>
+      <li><div><b>Status flows back automatically.</b> <span>The booking state, link, and record locator get written onto the same row, so anyone can see where a trip stands.</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>The parts that almost didn't come together</h2>
+    <div class="cards">
+      <div class="card dig">
+        <div class="tag">Reverse engineering</div>
+        <h3>An API with no docs</h3>
+        <p>I had to work out the booking platform's request format from scratch by experimenting against it, then rebuild that logic into a reliable service instead of one-off calls.</p>
+      </div>
+      <div class="card fix">
+        <div class="tag">The 2am bug</div>
+        <h3>A booking that failed at the last step</h3>
+        <p>One trip kept failing right at the final commit and I had no idea why. I traced the whole flow and proved it was a <b>configuration issue on the vendor's side, not my code</b>, by showing the same automation succeeding on a properly set up branch.</p>
+      </div>
+      <div class="card fix">
+        <div class="tag">Silent failures</div>
+        <h3>Data that quietly vanished</h3>
+        <p>Profiles stopped sending because of <b>one hidden checkbox</b> that gated everything, and traveler emails were blank because the code read a column that did not exist. Both failed silently, which is the worst kind. I found and killed both.</p>
+      </div>
+      <div class="card win">
+        <div class="tag">What stuck</div>
+        <h3>Composure under pressure</h3>
+        <p>A lot of this I debugged live, on calls with the vendor's engineers. I learned to stay calm, read a system I did not build, and ask the one right question instead of guessing.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>A slice of it</h2>
+    <p>To stop the same trip being booked twice when two triggers overlapped, I mark each row as sending before any request goes out, so a second pass skips it. Small guardrails like this are most of what makes automation trustworthy.</p>
+<pre class="code"><span class="c">// claim rows up front so an overlapping run can't double-book</span>
+<span class="k">await</span> markStatus(rows, <span class="s">"Sending..."</span>);
+<span class="k">for</span> (<span class="k">const</span> row <span class="k">of</span> rows) {
+  <span class="k">const</span> trip = buildRequest(row);      <span class="c">// traveler + trip + profile</span>
+  <span class="k">const</span> res  = <span class="k">await</span> book(trip);        <span class="c">// authenticated call out</span>
+  <span class="k">await</span> writeBack(row, res.itineraryId); <span class="c">// status flows home</span>
+}</pre>
+    <p class="snipnote">Simplified and sanitized. No credentials, client data, or internal identifiers.</p>
+  </section>
+
+  <section>
+    <h2>Built with</h2>
+    <div class="chips">
+      <span class="chip">Smartsheet API</span>
+      <span class="chip">Vercel serverless</span>
+      <span class="chip">Node.js</span>
+      <span class="chip">OAuth 2.0</span>
+      <span class="chip">Webhooks</span>
+      <span class="chip">Power Automate</span>
+      <span class="chip">REST / JSON</span>
+    </div>
+  </section>
+
+  <footer>
+    <p><b>Nehman Rahimi</b> · Smartsheet Workflow &amp; Automation Intern<br/>
+    Built at a corporate travel management company, and still building on it.</p>
+    <p class="note">This is an internal operations system. Everything here is described at the architecture level, with company data, credentials, and client details removed. Redacted screenshots and a live walkthrough available on request.</p>
+  </footer>
+
+</div>
+</body>
+</html>
